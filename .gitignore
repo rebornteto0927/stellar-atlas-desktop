@@ -1,0 +1,27 @@
+# Runtime data
+web/data/
+web/webview-data/
+web/*.log
+data/
+webview-data/
+
+# Build artifacts
+node.exe
+星屿.exe
+immersive.exe
+*.dll
+*.apk
+*.idsig
+*.hap
+*.keystore
+*.jks
+*.p12
+node_modules/
+build/
+dist/
+
+# Editor/system
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

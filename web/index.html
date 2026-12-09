@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#04050d">
+  <meta name="description" content="在一片三维星系里漫游照片。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23060914'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23a9e8ff' stroke-opacity='.5'/%3E%3Cpath d='M32 20v24M20 32h24' stroke='%23f8f4ff' stroke-width='1.4'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23fff'/%3E%3C/svg%3E">
+  <title>星屿 · Stellar Atlas</title>
+  <link rel="stylesheet" href="style.css?v=20261209-label12">
+</head>
+<body>
+  <canvas id="spaceBackdrop" aria-hidden="true"></canvas>
+  <canvas id="spaceGl" aria-hidden="true"></canvas>
+  <canvas id="space" aria-hidden="true"></canvas>
+  <div id="labelLayer" class="label-layer" aria-hidden="true"></div>
+  <div class="sky-tint" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <i class="orbit"></i><i class="core"></i>
+      </span>
+      <div class="brand-copy">
+        <span class="brand-name">星屿</span>
+        <span class="brand-sub">STELLAR ATLAS</span>
+      </div>
+    </div>
+
+    <div class="metrics" aria-live="polite">
+      <span class="live-dot"></span>
+      <span id="sceneStatus">正在校准星系</span>
+    </div>
+
+    <div class="top-actions">
+      <button id="autoBtn" class="btn btn-ghost" aria-pressed="true" aria-label="自动巡航" title="自动巡航">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V10H15"/></svg>
+        <span>巡航</span>
+      </button>
+      <button id="infoBtn" class="btn btn-ghost" aria-pressed="true" aria-label="显示行星信息" title="显示行星信息" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.2-6 9.2-6 9.2 6 9.2 6-3.2 6-9.2 6-9.2-6-9.2-6z"/><circle cx="12" cy="12" r="2.7"/><path class="eye-slash" d="M4 4l16 16"/></svg>
+        <span>信息</span>
+      </button>
+      <button id="onlineBtn" class="btn btn-ghost online-trigger" aria-label="星云联网" title="星云联网">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M3.8 12h16.4M12 3.8c2.3 2.3 3.4 5.1 3.4 8.2s-1.1 5.9-3.4 8.2c-2.3-2.3-3.4-5.1-3.4-8.2S9.7 6.1 12 3.8z"/></svg>
+        <span>星云</span>
+        <em id="onlineDot" class="online-dot" hidden></em>
+      </button>
+      <button id="indexBtn" class="btn btn-ghost" aria-label="星系索引" title="星系索引">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+        <span>星系</span>
+        <em id="countBadge" class="count-badge">1</em>
+      </button>
+      <button id="immersiveBtn" class="btn btn-ghost" aria-label="全屏" title="全屏（Esc 退出）">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+        <span>全屏</span>
+      </button>
+      <button id="addBtn" class="btn btn-solid" aria-label="添加照片" title="添加照片">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>添加照片</span>
+      </button>
+    </div>
+  </header>
+
+  <aside id="caption" class="caption" aria-live="polite">
+    <div class="caption-rule"><i></i></div>
+    <div class="caption-top">
+      <span id="capNo" class="cap-no">行星 01</span>
+      <span id="capStatus" class="cap-status">正在靠近</span>
+    </div>
+    <h1 id="capTitle" class="cap-title">未命名</h1>
+    <p id="capTime" class="cap-time" hidden></p>
+    <p id="capMoon" class="cap-moon" hidden><i></i>卫星记录 · 已记录</p>
+    <p id="capMeta" class="cap-meta">—</p>
+    <div class="cap-progress" aria-hidden="true"><i id="capBar"></i></div>
+    <div class="caption-actions">
+      <button id="prevBtn" class="square-btn" aria-label="上一颗行星">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span id="capCounter" class="cap-counter">1 / 1</span>
+      <button id="nextBtn" class="square-btn" aria-label="下一颗行星">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button id="capEdit" class="square-btn edit-trigger" aria-label="编辑照片信息" title="编辑照片信息">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20z"/><path d="M14.8 6.4l2.8 2.8"/></svg>
+      </button>
+      <button id="capBack" class="cap-back">返回星系</button>
+    </div>
+  </aside>
+
+  <aside id="moonNote" class="moon-note" aria-hidden="true">
+    <header class="moon-note-head">
+      <div>
+        <p class="eyebrow">SATELLITE NOTE</p>
+        <h2 id="moonNoteTitle">卫星记录</h2>
+      </div>
+      <button id="moonNoteClose" class="icon-btn" aria-label="关闭卫星记录" title="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <p id="moonNoteMeta" class="moon-note-meta"></p>
+    <p id="moonNoteText" class="moon-note-text"></p>
+  </aside>
+
+  <div class="zoom-controls" aria-label="视角缩放">
+    <button id="zoomIn" class="glass-btn" aria-label="放大" title="放大">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <div class="zoom-rail" aria-hidden="true"><i id="zoomLevel"></i><b></b></div>
+    <button id="zoomOut" class="glass-btn" aria-label="缩小" title="缩小">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button id="recenter" class="glass-btn home-btn" aria-label="回到全景" title="回到全景">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.2M12 17.8V21M3 12h3.2M17.8 12H21"/></svg>
+    </button>
+  </div>
+
+  <aside id="indexPanel" class="index-panel" aria-hidden="true">
+    <div class="index-scrim" data-close-index></div>
+    <div class="index-shell" role="dialog" aria-modal="true" aria-labelledby="indexTitle">
+      <header class="index-head">
+        <div>
+          <p class="eyebrow">GALAXY INDEX</p>
+          <h2 id="indexTitle">星系索引</h2>
+        </div>
+        <button id="closeIndex" class="icon-btn" aria-label="关闭索引" title="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div id="indexBody" class="index-body"></div>
+      <footer class="index-foot">
+        <span id="indexCount">1 个星系 · 0 颗行星</span>
+        <div class="index-foot-actions">
+          <button id="newGalaxyBtn" class="text-btn accent">＋ 星系</button>
+          <button id="indexAdd" class="text-btn accent">＋ 照片</button>
+          <button id="clearAll" class="text-btn danger">清空星图</button>
+        </div>
+      </footer>
+    </div>
+  </aside>
+
+  <div id="editPanel" class="edit-panel" aria-hidden="true">
+    <div class="edit-scrim" data-close-edit></div>
+    <form id="editForm" class="edit-shell" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+      <header class="edit-head">
+        <div>
+          <p class="eyebrow">IMAGE NOTES</p>
+          <h2 id="editTitle">行星信息</h2>
+        </div>
+        <button type="button" id="closeEdit" class="icon-btn" aria-label="关闭编辑" title="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <label class="edit-field">
+        <span id="editNameLabel">名称</span>
+        <input id="editName" type="text" maxlength="46" autocomplete="off" spellcheck="false">
+      </label>
+      <label id="galaxyNameField" class="edit-field" hidden>
+        <span>星系名称</span>
+        <input id="editGalaxyName" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="edit-field">
+        <span>时间标注</span>
+        <input id="editTime" type="datetime-local">
+      </label>
+      <label id="moonField" class="edit-field moon-field" hidden>
+        <span>卫星记录</span>
+        <textarea id="editMoon" rows="3" maxlength="240" placeholder="为这颗行星的卫星写一段记录…"></textarea>
+      </label>
+      <p id="editNote" class="edit-note">名称和时间会显示在星系的标注里。</p>
+      <div class="edit-actions">
+        <div class="edit-danger-zone">
+          <button type="button" id="replacePhotoBtn" class="text-btn accent">更换照片</button>
+          <button type="button" id="deletePhotoBtn" class="text-btn danger">删除</button>
+        </div>
+        <div class="edit-confirm-actions">
+          <button type="button" class="text-btn" data-close-edit>取消</button>
+          <button type="button" id="saveEditBtn" class="btn btn-solid edit-save">保存</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div id="remoteBar" class="remote-bar" hidden>
+    <div class="remote-copy">
+      <span class="eyebrow">NEBULA ALBUM · READ ONLY</span>
+      <strong id="remoteTitle">远程星屿</strong>
+      <span id="remoteMeta">只读相册</span>
+    </div>
+    <button id="leaveRemote" class="text-btn accent" type="button">返回星云</button>
+  </div>
+
+  <div id="onlinePanel" class="online-panel" aria-hidden="true">
+    <canvas id="onlineCanvas" class="online-canvas" aria-hidden="true"></canvas>
+    <div class="online-aura" aria-hidden="true"></div>
+    <header class="online-bar">
+      <div class="online-brand">
+        <span class="brand-mark" aria-hidden="true"><i class="orbit"></i><i class="core"></i></span>
+        <div>
+          <span class="eyebrow">NEBULA LINK</span>
+          <h2>星云</h2>
+        </div>
+      </div>
+      <nav class="online-tabs" role="tablist" aria-label="星云功能">
+        <button type="button" class="online-tab is-active" data-online-tab="explore" role="tab" aria-selected="true">探索</button>
+        <button type="button" class="online-tab" data-online-tab="publish" role="tab" aria-selected="false">发布</button>
+        <button type="button" class="online-tab" data-online-tab="mine" role="tab" aria-selected="false">我的</button>
+      </nav>
+      <div class="online-bar-actions">
+        <span id="onlineStatus" class="online-status">正在连接</span>
+        <button id="closeOnline" class="icon-btn" aria-label="关闭星云" title="关闭">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="online-main">
+      <section id="onlineExplore" class="online-view is-active" data-view="explore">
+        <div class="online-intro">
+          <p class="eyebrow">PUBLIC CONSTELLATIONS</p>
+          <h1>在公共星海里，<br>点一颗星。</h1>
+          <p>拖动星空转动视角，在星际间穿行。点击亮星进入公开相册；点击虚空或背景星点，召回退出与密钥。</p>
+          <div class="online-live"><i></i><span id="onlineStats">正在读取公共星图</span></div>
+        </div>
+        <div class="online-explore-actions">
+          <button id="randomAlbumBtn" class="btn btn-solid" type="button">随机公开相册</button>
+          <span class="online-hint">点击画面里更亮的星，或使用右侧密钥入口</span>
+        </div>
+        <form id="keyForm" class="key-form">
+          <button id="closeQuickKey" class="key-form-close" type="button" aria-label="关闭密钥输入" title="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+          <label for="keyInput">有密钥？直接进入一个相册</label>
+          <div class="key-row">
+            <input id="keyInput" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="NX-XXXX-XXXX-XXXX">
+            <button id="unlockKeyBtn" class="btn btn-ghost" type="submit">密钥进入</button>
+          </div>
+          <p id="keyNote" class="online-note" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section id="onlinePublish" class="online-view" data-view="publish">
+        <div class="online-card">
+          <p class="eyebrow">PUBLISH A GALAXY</p>
+          <h2>发布当前星屿</h2>
+          <p id="publishIntro" class="online-note">把当前星系上传到星云。照片会保存在联网服务端，而不是只留在浏览器里。</p>
+          <label class="online-field">
+            <span>相册名称</span>
+            <input id="publishTitle" type="text" maxlength="60" autocomplete="off">
+          </label>
+          <fieldset class="visibility-group">
+            <legend>谁可以看到</legend>
+            <label>
+              <input type="radio" name="publishVisibility" value="private" checked>
+              <span><b>私密</b><small>只有本浏览器里的“我的发布”可以打开</small></span>
+            </label>
+            <label>
+              <input type="radio" name="publishVisibility" value="key">
+              <span><b>密钥可见</b><small>不进入公共随机池，持有限时或永久密钥的人可以进入</small></span>
+            </label>
+            <label>
+              <input type="radio" name="publishVisibility" value="public">
+              <span><b>公开</b><small>进入公共星海，任何人点击亮星都可能随机进入</small></span>
+            </label>
+          </fieldset>
+          <p id="publishMeta" class="online-meta"></p>
+          <button id="publishBtn" class="btn btn-solid online-wide" type="button">发布到星云</button>
+          <p id="publishStatus" class="online-note" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="onlineMine" class="online-view" data-view="mine">
+        <div class="online-card online-card-wide">
+          <header class="online-card-head">
+            <div>
+              <p class="eyebrow">YOUR NEBULA</p>
+              <h2>我的发布</h2>
+            </div>
+            <button id="refreshMine" class="text-btn accent" type="button">刷新</button>
+          </header>
+          <p class="online-note">发布者身份只保存在本浏览器。清除浏览器存储后，旧发布将无法在这里管理，但公开相册仍然存在。</p>
+          <div class="server-config">
+            <label for="serverUrlInput">联网服务地址</label>
+            <div class="key-row">
+              <input id="serverUrlInput" type="url" maxlength="240" autocomplete="off" spellcheck="false" placeholder="https://atlas.example.com">
+              <button id="saveServerUrl" class="mini-btn is-accent" type="button">保存地址</button>
+            </div>
+            <p id="serverUrlNote" class="online-note"></p>
+          </div>
+          <div id="mineList" class="mine-list"></div>
+          <p id="mineStatus" class="online-note" aria-live="polite"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="online-foot">
+      <span>公开相册 = 可被随机发现</span>
+      <span>密钥相册 = 不出现在公共池，只能凭密钥进入</span>
+      <span>私密相册 = 只有发布者可见</span>
+    </footer>
+
+    <div id="onlineHud" class="online-hud" aria-hidden="true">
+      <button id="onlineExitBtn" class="online-hud-btn online-exit-btn" type="button" aria-label="退出星云">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <span>退出</span>
+      </button>
+      <button id="onlineKeyBtn" class="online-hud-btn online-key-btn" type="button" aria-label="输入密钥">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.4" cy="12" r="3.4"/><path d="M11.8 12h8.2M17 12v3M20 12v2.3"/></svg>
+        <span>密钥</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="keyResult" class="key-modal" hidden>
+    <div class="key-modal-card" role="dialog" aria-modal="true" aria-labelledby="keyResultTitle">
+      <p class="eyebrow">SHARE KEY</p>
+      <h2 id="keyResultTitle">相册密钥</h2>
+      <code id="keyValue">NX-XXXX-XXXX-XXXX</code>
+      <p id="keyResultMeta" class="online-note"></p>
+      <div class="key-modal-actions">
+        <button id="copyKey" class="btn btn-ghost" type="button">复制密钥</button>
+        <button id="closeKeyResult" class="btn btn-solid" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="warp" class="warp" hidden aria-hidden="true">
+    <div id="warpField" class="warp-field">
+      <canvas id="warpCanvas"></canvas>
+    </div>
+    <div class="warp-copy">
+      <p class="eyebrow">SPACE FOLD</p>
+      <h2 id="warpTitle">空间跃迁</h2>
+      <span id="warpSub">正在连接远方的星屿</span>
+    </div>
+  </div>
+
+  <svg class="warp-filter-defs" width="0" height="0" aria-hidden="true">
+    <defs>
+      <filter id="blackhole-lens" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+        <feImage id="blackholeMap" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"></feImage>
+        <feDisplacementMap id="blackholeDisplace" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+      </filter>
+    </defs>
+  </svg>
+
+  <div id="loading" class="loading" hidden>
+    <div class="loading-orbit" aria-hidden="true"><i></i><b></b></div>
+    <p id="loadingText">正在让照片入轨…</p>
+    <div class="loading-bar" aria-hidden="true"><i id="loadingBar"></i></div>
+  </div>
+
+  <div id="immersiveHint" class="immersive-hint">Esc 退出全屏</div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <input id="fileInput" type="file" accept="image/*" multiple hidden>
+  <input id="replaceInput" type="file" accept="image/*" hidden>
+  <div id="cursorAura" class="cursor-aura" aria-hidden="true"></div>
+
+  <script src="app.js?v=20261209-label12"></script>
+</body>
+</html>
