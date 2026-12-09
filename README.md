@@ -11,6 +11,12 @@ Windows 便携桌面版的可维护源码。
 
 ![星屿全景](web/preview.jpg)
 
+## 演示
+
+![星屿桌面版演示](media/desktop-demo.gif)
+
+- [桌面版实机演示 MP4](media/desktop-demo.mp4)
+
 ## 目录
 
 ```text
