@@ -16,6 +16,7 @@ const DATA_DIR = process.env.ATLAS_DATA_DIR
 const MEDIA_DIR = path.join(DATA_DIR, "media");
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const LOCAL_GALLERY_FILE = path.join(DATA_DIR, "local-gallery.json");
+const GALLERY_BACKUP_DIR = path.join(DATA_DIR, "backups");
 const IMMERSIVE_EXE = path.join(ROOT, "immersive.exe");
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 8787);
@@ -33,6 +34,71 @@ const RATE_MAX = 24;
 const unlockAttempts = new Map();
 
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
+fs.mkdirSync(GALLERY_BACKUP_DIR, { recursive: true });
+
+
+function galleryPhotoCount(data) {
+  if (!data || !Array.isArray(data.galaxies)) return 0;
+  let count = 0;
+  for (const galaxy of data.galaxies) {
+    if (galaxy?.star?.photo) count += 1;
+    for (const planet of galaxy?.planets || []) {
+      if (planet?.photo) count += 1;
+    }
+  }
+  return count;
+}
+
+function galleryLooksTruncated(data) {
+  if (!data || !Array.isArray(data.galaxies)) return false;
+  return galleryPhotoCount(data) === 0 &&
+    data.galaxies.some((galaxy) =>
+      Array.isArray(galaxy.planets) && galaxy.planets.length > 0 &&
+      galaxy.planets.some((planet) => !planet?.photo)
+    );
+}
+
+function backupGalleryData(data, prefix = "local-gallery") {
+  try {
+    const name = `${prefix}-${Date.now()}.json`;
+    fs.writeFileSync(path.join(GALLERY_BACKUP_DIR, name), JSON.stringify(data), "utf8");
+    const files = fs.readdirSync(GALLERY_BACKUP_DIR)
+      .filter((entry) => entry.startsWith("local-gallery-") || entry.startsWith("rejected-gallery-"))
+      .sort()
+      .reverse();
+    for (const old of files.slice(24)) {
+      try { fs.unlinkSync(path.join(GALLERY_BACKUP_DIR, old)); } catch {}
+    }
+  } catch {}
+}
+
+function latestGalleryBackup() {
+  const candidates = [];
+  try {
+    for (const entry of fs.readdirSync(DATA_DIR)) {
+      if (entry.startsWith("local-gallery.json.backup") || entry.startsWith("local-gallery.json.bak")) {
+        candidates.push(path.join(DATA_DIR, entry));
+      }
+    }
+  } catch {}
+  try {
+    for (const entry of fs.readdirSync(GALLERY_BACKUP_DIR)) {
+      if (entry.startsWith("local-gallery-")) candidates.push(path.join(GALLERY_BACKUP_DIR, entry));
+    }
+  } catch {}
+  let best = null;
+  for (const file of candidates) {
+    try {
+      const stat = fs.statSync(file);
+      if (!stat.isFile()) continue;
+      const data = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (galleryPhotoCount(data) > 0 && (!best || stat.mtimeMs > best.mtimeMs)) {
+        best = { mtimeMs: stat.mtimeMs, data };
+      }
+    } catch {}
+  }
+  return best ? best.data : null;
+}
 
 let db = loadDb();
 
@@ -360,9 +426,18 @@ async function handleApi(req, res, pathname) {
   if (pathname === "/api/local-gallery" && method === "GET") {
     try {
       const raw = fs.readFileSync(LOCAL_GALLERY_FILE, "utf8");
-      json(res, 200, { ok: true, data: JSON.parse(raw) });
+      const data = JSON.parse(raw);
+      if (galleryLooksTruncated(data)) {
+        const recovered = latestGalleryBackup();
+        if (recovered) {
+          json(res, 200, { ok: true, recovered: true, data: recovered });
+          return;
+        }
+      }
+      json(res, 200, { ok: true, data });
     } catch {
-      json(res, 200, { ok: true, data: null });
+      const recovered = latestGalleryBackup();
+      json(res, 200, { ok: true, recovered: Boolean(recovered), data: recovered });
     }
     return;
   }
@@ -377,7 +452,17 @@ async function handleApi(req, res, pathname) {
     const previous = fs.existsSync(LOCAL_GALLERY_FILE)
       ? fs.readFileSync(LOCAL_GALLERY_FILE)
       : null;
+    let previousData = null;
+    try { previousData = previous ? JSON.parse(previous.toString("utf8")) : null; } catch {}
+    // Never let a transient in-memory state with zero photos replace a valid
+    // gallery. This was the cause of the repeated "gallery disappeared" saves.
+    if (previousData && galleryPhotoCount(previousData) > 0 && galleryPhotoCount(payload.data) === 0) {
+      backupGalleryData(payload.data, "rejected-gallery");
+      error(res, 409, "本地星图照片状态为空，已阻止覆盖上一份有效相册");
+      return;
+    }
     try {
+      if (previousData) backupGalleryData(previousData);
       fs.writeFileSync(tmp, JSON.stringify(payload.data), "utf8");
       fs.renameSync(tmp, LOCAL_GALLERY_FILE);
       if (previous) fs.writeFileSync(`${LOCAL_GALLERY_FILE}.bak`, previous);
