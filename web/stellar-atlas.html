@@ -10402,11 +10402,14 @@ body [role="button"] {
         const ny = (y / size) * 2 - 1;
         const r = Math.hypot(nx, ny);
         const edge = smoothstep(0.05, 1.12, r);
-        const pull = edge * (strong ? 2.20 : 1.65);
-        const swirl = edge * edge * (strong ? 1.70 : 1.25);
-        const fold = Math.sin(r * 11.5 - 1.2) * edge * edge * (strong ? 0.95 : 0.62);
-        const dx = -nx * pull - ny * swirl + nx * fold;
-        const dy = -ny * pull + nx * swirl + ny * fold;
+        const pull = edge * (strong ? 2.05 : 1.65);
+        const collapse = edge * edge * (strong ? 0.50 : 0.0);
+        // No cross-axis swirl: the scene collapses radially like a balloon
+        // losing air, with a vertical sag and a few non-rotating wrinkles.
+        const wrinkle = Math.sin(r * 13.0 + ny * 2.4) * edge * edge * (strong ? 0.26 : 0.04);
+        const sag = edge * edge * (strong ? 0.36 : 0.0);
+        const dx = -nx * (pull + collapse + wrinkle);
+        const dy = -ny * (pull + collapse - wrinkle) + sag;
         const i = (y * size + x) * 4;
         data[i] = Math.max(0, Math.min(255, 128 + dx * 127));
         data[i + 1] = Math.max(0, Math.min(255, 128 + dy * 127));
@@ -10439,9 +10442,12 @@ body [role="button"] {
     // The pre-entry fold keeps its original, restrained strength.
     let scale = 520;
     if (lens.revealAt) {
-      // Only the post-entry scene lens is amplified.
-      const down = clamp((now - lens.revealAt) / 900, 0, 1);
-      scale = 860 * (1 - smootherStep(down));
+      // Post-entry balloon pop: hold the inflated lens for a beat, then let
+      // it dump quickly, with one small elastic wobble and no rotation.
+      const t = clamp((now - lens.revealAt) / 720, 0, 1);
+      const pop = 1 - Math.pow(1 - t, 4);
+      const wobble = Math.sin(t * Math.PI * 2.2) * (1 - t) * 0.07;
+      scale = 860 * (1 - pop) * (1 + wobble);
     }
     dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
     lens.raf = window.requestAnimationFrame(animateWarpLens);
