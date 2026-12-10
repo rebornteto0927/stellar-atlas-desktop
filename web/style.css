@@ -2345,7 +2345,8 @@ body.is-warp-lensing #warpField {
 }
 body.is-scene-lensing #spaceBackdrop,
 body.is-scene-lensing #spaceGl,
-body.is-scene-lensing #space {
+body.is-scene-lensing #space,
+body.is-scene-lensing #labelLayer {
   filter: url(#blackhole-lens);
 }
 
