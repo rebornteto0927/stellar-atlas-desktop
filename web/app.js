@@ -7150,7 +7150,7 @@
       online.warpLens.active && online.warpLens.pullAt
         ? smoothstep(0, 650, now - online.warpLens.pullAt)
         : 0;
-    const zoom = Math.max(0.5, (1 + 2.15 * ease) * (1 - 0.91 * lensPull));
+    const zoom = Math.max(0.5, (1 + 2.15 * ease) * (1 - 0.86 * lensPull));
     const previousZoom = Math.max(
       0.5,
       (1 + 2.15 * previousEase) * (1 - 0.86 * lensPull)
@@ -7480,7 +7480,8 @@
     online.warpRaf = window.requestAnimationFrame(drawWarp);
   }
 
-  function buildBlackHoleLensMap() {
+  function buildBlackHoleLensMap(strength = "normal") {
+    const strong = strength === "strong";
     const size = 512;
     const map = document.createElement("canvas");
     map.width = size;
@@ -7495,9 +7496,9 @@
         const ny = (y / size) * 2 - 1;
         const r = Math.hypot(nx, ny);
         const edge = smoothstep(0.05, 1.12, r);
-        const pull = edge * 2.20;
-        const swirl = edge * edge * 1.70;
-        const fold = Math.sin(r * 11.5 - 1.2) * edge * edge * 0.95;
+        const pull = edge * (strong ? 2.20 : 1.65);
+        const swirl = edge * edge * (strong ? 1.70 : 1.25);
+        const fold = Math.sin(r * 11.5 - 1.2) * edge * edge * (strong ? 0.95 : 0.62);
         const dx = -nx * pull - ny * swirl + nx * fold;
         const dy = -ny * pull + nx * swirl + ny * fold;
         const i = (y * size + x) * 4;
@@ -7517,7 +7518,7 @@
     lens.start = performance.now();
     lens.pullAt = 0;
     lens.revealAt = 0;
-    buildBlackHoleLensMap();
+    buildBlackHoleLensMap("normal");
     dom.blackholeDisplace.setAttribute("scale", "0");
     // Apply the lens to the old warp canvas and the new scene canvases, so the
     // handoff happens while the periphery is already bent.
@@ -7529,14 +7530,20 @@
   function animateWarpLens(now) {
     const lens = online.warpLens;
     if (!lens.active) return;
-    const lensMax = 860;
-    let scale = lensMax;
+    // The pre-entry fold keeps its original, restrained strength.
+    let scale = 520;
     if (lens.revealAt) {
+      // Only the post-entry scene lens is amplified.
       const down = clamp((now - lens.revealAt) / 900, 0, 1);
-      scale = lensMax * (1 - smootherStep(down));
+      scale = 860 * (1 - smootherStep(down));
     }
     dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
     lens.raf = window.requestAnimationFrame(animateWarpLens);
+  }
+
+  function strengthenPostEntryLens() {
+    buildBlackHoleLensMap("strong");
+    dom.blackholeDisplace.setAttribute("scale", "860");
   }
 
   function stopWarpLens() {
@@ -7584,6 +7591,7 @@
       await wait(320);
 
       online.warpLens.revealAt = performance.now();
+      strengthenPostEntryLens();
       document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();
