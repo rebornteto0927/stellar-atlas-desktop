@@ -7541,7 +7541,7 @@
       const t = clamp((now - lens.revealAt) / 720, 0, 1);
       const pop = 1 - Math.pow(1 - t, 4);
       const wobble = Math.sin(t * Math.PI * 2.2) * (1 - t) * 0.07;
-      scale = 1600 * (1 - pop) * (1 + wobble);
+      scale = 2800 * (1 - pop) * (1 + wobble);
     }
     dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
     lens.raf = window.requestAnimationFrame(animateWarpLens);
@@ -7549,7 +7549,7 @@
 
   function strengthenPostEntryLens() {
     buildBlackHoleLensMap("strong");
-    dom.blackholeDisplace.setAttribute("scale", "1600");
+    dom.blackholeDisplace.setAttribute("scale", "2800");
   }
 
   function stopWarpLens() {
