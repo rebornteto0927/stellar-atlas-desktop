@@ -2353,10 +2353,42 @@ body.is-warp-arriving .topbar {
 body.is-warp-lensing #warpField {
   filter: url(#blackhole-lens);
 }
+@keyframes atlas-balloon-deflate {
+  0% {
+    transform: scale3d(1.38, 1.32, 1) translate3d(0, 0, 0);
+  }
+  16% {
+    transform: scale3d(1.28, 1.25, 1) translate3d(0, 1.4%, 0);
+  }
+  44% {
+    transform: scale3d(1.10, 1.15, 1) translate3d(0, 2.1%, 0);
+  }
+  68% {
+    transform: scale3d(1.025, 1.045, 1) translate3d(0, 0.8%, 0);
+  }
+  84% {
+    transform: scale3d(1.006, 1.012, 1) translate3d(0, 0.18%, 0);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
 body.is-scene-lensing #spaceBackdrop,
 body.is-scene-lensing #spaceGl,
-body.is-scene-lensing #space {
-  filter: url(#blackhole-lens);
+body.is-scene-lensing #space,
+body.is-scene-lensing #labelLayer {
+  transform-origin: 50% 54%;
+  animation: atlas-balloon-deflate 720ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.is-scene-lensing #spaceBackdrop,
+  body.is-scene-lensing #spaceGl,
+  body.is-scene-lensing #space,
+  body.is-scene-lensing #labelLayer {
+    animation: none;
+  }
 }
 
 
@@ -10444,22 +10476,14 @@ body [role="button"] {
     const lens = online.warpLens;
     if (!lens.active) return;
     // The pre-entry fold keeps its original, restrained strength.
-    let scale = 520;
+    // The post-entry balloon pop is a GPU transform animation in CSS.
+    // Stop the SVG displacement loop as soon as the handoff starts.
     if (lens.revealAt) {
-      // Post-entry balloon pop: hold the inflated lens for a beat, then let
-      // it dump quickly, with one small elastic wobble and no rotation.
-      const t = clamp((now - lens.revealAt) / 720, 0, 1);
-      const pop = 1 - Math.pow(1 - t, 4);
-      const wobble = Math.sin(t * Math.PI * 2.2) * (1 - t) * 0.07;
-      scale = 2800 * (1 - pop) * (1 + wobble);
+      lens.raf = 0;
+      return;
     }
-    dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
+    dom.blackholeDisplace.setAttribute("scale", "520");
     lens.raf = window.requestAnimationFrame(animateWarpLens);
-  }
-
-  function strengthenPostEntryLens() {
-    buildBlackHoleLensMap("strong");
-    dom.blackholeDisplace.setAttribute("scale", "2800");
   }
 
   function stopWarpLens() {
@@ -10507,7 +10531,6 @@ body [role="button"] {
       await wait(320);
 
       online.warpLens.revealAt = performance.now();
-      strengthenPostEntryLens();
       document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();

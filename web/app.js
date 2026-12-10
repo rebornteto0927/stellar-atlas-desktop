@@ -7538,22 +7538,14 @@
     const lens = online.warpLens;
     if (!lens.active) return;
     // The pre-entry fold keeps its original, restrained strength.
-    let scale = 520;
+    // The post-entry balloon pop is a GPU transform animation in CSS.
+    // Stop the SVG displacement loop as soon as the handoff starts.
     if (lens.revealAt) {
-      // Post-entry balloon pop: hold the inflated lens for a beat, then let
-      // it dump quickly, with one small elastic wobble and no rotation.
-      const t = clamp((now - lens.revealAt) / 720, 0, 1);
-      const pop = 1 - Math.pow(1 - t, 4);
-      const wobble = Math.sin(t * Math.PI * 2.2) * (1 - t) * 0.07;
-      scale = 2800 * (1 - pop) * (1 + wobble);
+      lens.raf = 0;
+      return;
     }
-    dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
+    dom.blackholeDisplace.setAttribute("scale", "520");
     lens.raf = window.requestAnimationFrame(animateWarpLens);
-  }
-
-  function strengthenPostEntryLens() {
-    buildBlackHoleLensMap("strong");
-    dom.blackholeDisplace.setAttribute("scale", "2800");
   }
 
   function stopWarpLens() {
@@ -7601,7 +7593,6 @@
       await wait(320);
 
       online.warpLens.revealAt = performance.now();
-      strengthenPostEntryLens();
       document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();
