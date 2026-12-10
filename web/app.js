@@ -433,6 +433,7 @@
     },
     warpLockAt: 0,
     warpTargetReady: false,
+    lensPaintGrace: 0,
     keyHold: "",
     hint: true,
     immersive: false,
@@ -5487,6 +5488,17 @@
       requestAnimationFrame(render);
       return;
     }
+    if (document.body.classList.contains("is-scene-lensing")) {
+      // The balloon is a compositor transform. Stop repainting the 3D scene
+      // while it runs so the effect cannot compete with WebGL/Canvas work.
+      if (online.lensPaintGrace > 0) {
+        online.lensPaintGrace -= 1;
+      } else {
+        state.last = now;
+        requestAnimationFrame(render);
+        return;
+      }
+    }
     syncViewportSize();
     const dt = Math.min(0.05, Math.max(0.001, (now - state.last) / 1000));
     state.last = now;
@@ -7602,6 +7614,7 @@
       await wait(320);
 
       online.warpLens.revealAt = performance.now();
+      online.lensPaintGrace = 2;
       document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();
