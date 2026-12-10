@@ -2528,6 +2528,7 @@
   let localGalleryReady = false;
   let localLensRaf = 0;
   let localLensTimer = 0;
+  let entrySparkleTimer = 0;
 
   function galleryPhotoData(asset) {
     if (!asset || !asset.image) return null;
@@ -3583,6 +3584,44 @@
     updateIndexSelection();
   }
 
+  function burstEntrySparkles() {
+    let layer = document.getElementById("entrySparkles");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.id = "entrySparkles";
+      layer.className = "entry-sparkles";
+      layer.setAttribute("aria-hidden", "true");
+      document.body.appendChild(layer);
+    }
+    layer.innerHTML = "";
+    const count = window.innerWidth < 760 ? 10 : 18;
+    for (let i = 0; i < count; i += 1) {
+      const spark = document.createElement("i");
+      spark.className = "entry-spark";
+      const angle = (i / count) * TAU + Math.random() * 0.7;
+      const distance = 28 + Math.random() * 110;
+      spark.style.setProperty("--x", `${8 + Math.random() * 84}%`);
+      spark.style.setProperty("--y", `${10 + Math.random() * 80}%`);
+      spark.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
+      spark.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
+      spark.style.setProperty("--size", `${3 + Math.random() * 5}px`);
+      spark.style.setProperty(
+        "--hue",
+        `${Math.random() < 0.72 ? 190 + Math.random() * 35 : 42 + Math.random() * 18}`
+      );
+      spark.style.setProperty("--delay", `${Math.random() * 240}ms`);
+      layer.appendChild(spark);
+    }
+    layer.classList.remove("is-active");
+    void layer.offsetWidth;
+    layer.classList.add("is-active");
+    window.clearTimeout(entrySparkleTimer);
+    entrySparkleTimer = window.setTimeout(() => {
+      layer.classList.remove("is-active");
+      layer.innerHTML = "";
+    }, 1400);
+  }
+
   function startLocalGalaxyEntrance(target) {
     const bounds = zoomBounds(null);
     const startDistance = clamp(Math.max(cam.dist, target * 2.4), bounds.min, bounds.max);
@@ -3600,6 +3639,7 @@
     cam.autoHoldUntil = performance.now() + 2600;
     ensureWarpLensMap();
     document.body.classList.add("is-scene-lensing");
+    burstEntrySparkles();
     dom.blackholeDisplace.setAttribute("scale", "1200");
     window.cancelAnimationFrame(localLensRaf);
     window.clearTimeout(localLensTimer);
@@ -7674,6 +7714,7 @@
       online.warpLens.revealAt = performance.now();
       startPostGravityLens();
       document.body.classList.add("is-scene-lensing");
+      burstEntrySparkles();
       stopWarpAnimation();
       closeOnline();
       showRemoteAlbum(galaxy, album, label, {
