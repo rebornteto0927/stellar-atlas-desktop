@@ -7030,18 +7030,14 @@
     const finalDistance = systemViewDistance(galaxy) * 1.08;
     focusGalaxy(galaxy, { distance: finalDistance });
     if (options.entrance) {
+      // Arrive directly at the system view. The balloon handoff is the
+      // entrance effect now; there is no extra forward dolly to mask it.
       const bounds = zoomBounds(null);
-      const startDistance = clamp(finalDistance * 16, bounds.min, bounds.max);
       cam.target = { ...galaxy.center };
       cam.targetT = { ...galaxy.center };
-      cam.dist = startDistance;
-      cam.distT = clamp(finalDistance, bounds.min, bounds.max);
-      cam.entrance = {
-        from: startDistance,
-        to: clamp(finalDistance, bounds.min, bounds.max),
-        start: performance.now(),
-        duration: 900,
-      };
+      cam.dist = clamp(finalDistance, bounds.min, bounds.max);
+      cam.distT = cam.dist;
+      cam.entrance = null;
       cam.velYaw = 0;
       cam.velPitch = 0;
       cam.autoHoldUntil = performance.now() + 2400;
