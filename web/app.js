@@ -2526,6 +2526,8 @@
   let localGalleryTimer = 0;
   let localGallerySaving = false;
   let localGalleryReady = false;
+  let localLensRaf = 0;
+  let localLensTimer = 0;
 
   function galleryPhotoData(asset) {
     if (!asset || !asset.image) return null;
@@ -3550,6 +3552,7 @@
   }
 
   function focusGalaxy(galaxy, options = {}) {
+    const wasOverview = state.viewMode === "overview";
     cam.entrance = null;
     if (!galaxy) return;
     closeMoonNote();
@@ -3573,9 +3576,48 @@
     if (options.instant) {
       cam.target = { ...galaxy.center };
       cam.dist = options.startDistance ?? cam.distT;
+    } else if (wasOverview && !document.body.classList.contains("is-remote")) {
+      startLocalGalaxyEntrance(target);
     }
     updateDataUI();
     updateIndexSelection();
+  }
+
+  function startLocalGalaxyEntrance(target) {
+    const bounds = zoomBounds(null);
+    const startDistance = clamp(Math.max(cam.dist, target * 2.4), bounds.min, bounds.max);
+    cam.dist = startDistance;
+    cam.distT = clamp(target, bounds.min, bounds.max);
+    cam.entrance = {
+      from: startDistance,
+      to: cam.distT,
+      start: performance.now(),
+      duration: 1800,
+      ease: "out",
+    };
+    cam.velYaw = 0;
+    cam.velPitch = 0;
+    cam.autoHoldUntil = performance.now() + 2600;
+    ensureWarpLensMap();
+    document.body.classList.add("is-scene-lensing");
+    dom.blackholeDisplace.setAttribute("scale", "1200");
+    window.cancelAnimationFrame(localLensRaf);
+    window.clearTimeout(localLensTimer);
+    const started = performance.now();
+    const animate = (now) => {
+      const t = clamp((now - started) / 1800, 0, 1);
+      const release = 1 - Math.pow(1 - t, 3);
+      dom.blackholeDisplace.setAttribute(
+        "scale",
+        (1200 * (1 - release)).toFixed(1)
+      );
+      if (t < 1) localLensRaf = window.requestAnimationFrame(animate);
+    };
+    localLensRaf = window.requestAnimationFrame(animate);
+    localLensTimer = window.setTimeout(() => {
+      dom.blackholeDisplace.setAttribute("scale", "0");
+      document.body.classList.remove("is-scene-lensing");
+    }, 1900);
   }
 
   function planetFocusDistance(planet) {
