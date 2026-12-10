@@ -3653,7 +3653,7 @@
     cam.distT = clamp(fit * 1.05, bounds.min, bounds.max);
     cam.velYaw = 0;
     cam.velPitch = 0;
-    cam.autoHoldUntil = performance.now() + 2400;
+    cam.autoHoldUntil = performance.now() + 3400;
     updateCaption();
     updateDataUI();
     updateIndexSelection();
@@ -3689,7 +3689,7 @@
     cam.distT = clamp(fit * 1.05, bounds.min, bounds.max);
     cam.velYaw = 0;
     cam.velPitch = 0;
-    cam.autoHoldUntil = performance.now() + 2400;
+    cam.autoHoldUntil = performance.now() + 3400;
     updateCaption();
     updateDataUI();
     updateIndexSelection();
@@ -5641,7 +5641,7 @@
           bounds.min,
           bounds.max
         );
-        cam.autoHoldUntil = performance.now() + 2400;
+        cam.autoHoldUntil = performance.now() + 3400;
       }
       state.dragging = true;
       return;
@@ -7034,7 +7034,7 @@
       // Ejected from the white hole behind the camera: a passive forward
       // glide toward the system, while the background star layer is lensed.
       const bounds = zoomBounds(null);
-      const startDistance = clamp(finalDistance * 2.6, bounds.min, bounds.max);
+      const startDistance = clamp(finalDistance * 7.0, bounds.min, bounds.max);
       cam.target = { ...galaxy.center };
       cam.targetT = { ...galaxy.center };
       cam.dist = startDistance;
@@ -7043,12 +7043,12 @@
         from: startDistance,
         to: clamp(finalDistance, bounds.min, bounds.max),
         start: performance.now(),
-        duration: 1500,
+        duration: 2200,
         ease: "out",
       };
       cam.velYaw = 0;
       cam.velPitch = 0;
-      cam.autoHoldUntil = performance.now() + 2400;
+      cam.autoHoldUntil = performance.now() + 3400;
       frame.cx = view.w / 2;
       frame.cy = view.h / 2;
     }
@@ -7579,14 +7579,14 @@
     ensureWarpLensMap();
     lens.postStart = performance.now();
     lens.postRaf = 0;
-    dom.blackholeDisplace.setAttribute("scale", "460");
+    dom.blackholeDisplace.setAttribute("scale", "1500");
     const animate = (now) => {
       if (!lens.active) return;
-      const t = clamp((now - lens.postStart) / 1600, 0, 1);
+      const t = clamp((now - lens.postStart) / 2100, 0, 1);
       const release = 1 - Math.pow(1 - t, 3);
       dom.blackholeDisplace.setAttribute(
         "scale",
-        (460 * (1 - release)).toFixed(1)
+        (1500 * (1 - release)).toFixed(1)
       );
       if (t < 1) lens.postRaf = window.requestAnimationFrame(animate);
     };
@@ -7645,7 +7645,7 @@
       dom.warp.hidden = true;
       dom.warp.setAttribute("aria-hidden", "true");
       dom.warp.classList.remove("is-fading");
-      await wait(1680);
+      await wait(2280);
       stopWarpLens();
       document.body.classList.remove("is-warp-arriving");
       showToast(`已进入「${album.title}」· 远程只读`);
