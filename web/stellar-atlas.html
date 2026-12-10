@@ -2354,20 +2354,20 @@ body.is-warp-lensing #warpField {
   filter: url(#blackhole-lens);
 }
 @keyframes atlas-balloon-deflate {
-  0% {
-    transform: scale3d(1.72, 1.62, 1) translate3d(0, 0, 0);
+  0%, 8% {
+    transform: scale3d(2.80, 2.50, 1) translate3d(0, 0, 0);
   }
-  16% {
-    transform: scale3d(1.60, 1.53, 1) translate3d(0, 1.4%, 0);
+  20% {
+    transform: scale3d(2.45, 2.20, 1) translate3d(0, 0.9%, 0);
   }
-  44% {
-    transform: scale3d(1.18, 1.28, 1) translate3d(0, 2.1%, 0);
+  45% {
+    transform: scale3d(1.45, 1.55, 1) translate3d(0, 2.2%, 0);
   }
   68% {
-    transform: scale3d(1.05, 1.09, 1) translate3d(0, 0.8%, 0);
+    transform: scale3d(1.06, 1.10, 1) translate3d(0, 0.8%, 0);
   }
   84% {
-    transform: scale3d(1.012, 1.018, 1) translate3d(0, 0.18%, 0);
+    transform: scale3d(1.012, 1.02, 1) translate3d(0, 0.18%, 0);
   }
   100% {
     transform: scale3d(1, 1, 1);
@@ -2378,7 +2378,7 @@ body.is-scene-lensing #spaceGl,
 body.is-scene-lensing #space,
 body.is-scene-lensing #labelLayer {
   transform-origin: 50% 54%;
-  animation: atlas-balloon-deflate 720ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  animation: atlas-balloon-deflate 900ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
   will-change: transform;
   backface-visibility: hidden;
 }
@@ -10377,34 +10377,37 @@ body [role="button"] {
     online.warpRaf = window.requestAnimationFrame(drawWarp);
   }
 
+  function ensureWarpField() {
+    if (online.warp3d) return;
+    const warpRand = mulberry32(0x9e3779b9);
+    const count = window.innerWidth < 760 ? 1100 : 2100;
+    const span = 90000;
+    online.warp3d = {
+      span,
+      stars: Array.from({ length: count }, () => {
+        const depth = 1200 + warpRand() * (span - 1600);
+        const spread = depth * (0.72 + warpRand() * 0.22);
+        const angle = warpRand() * TAU;
+        const radius = Math.sqrt(warpRand()) * spread;
+        return {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+          z: depth,
+          size: 0.42 + Math.pow(warpRand(), 1.8) * 1.8,
+          color: Math.floor(warpRand() * STAR_PALETTE.length),
+          twinkle: warpRand() * TAU,
+        };
+      }),
+    };
+  }
+
   function startWarpAnimation() {
     stopWarpAnimation();
     const camera = online.camera;
     online.warpTargetReady = false;
     online.warpLockAt = 0;
     online.warpStart = performance.now();
-    if (!online.warp3d) {
-      const warpRand = mulberry32(0x9e3779b9);
-      const count = window.innerWidth < 760 ? 1100 : 2100;
-      const span = 90000;
-      online.warp3d = {
-        span,
-        stars: Array.from({ length: count }, () => {
-          const depth = 1200 + warpRand() * (span - 1600);
-          const spread = depth * (0.72 + warpRand() * 0.22);
-          const angle = warpRand() * TAU;
-          const radius = Math.sqrt(warpRand()) * spread;
-          return {
-            x: Math.cos(angle) * radius,
-            y: Math.sin(angle) * radius,
-            z: depth,
-            size: 0.42 + Math.pow(warpRand(), 1.8) * 1.8,
-            color: Math.floor(warpRand() * STAR_PALETTE.length),
-            twinkle: warpRand() * TAU,
-          };
-        }),
-      };
-    }
+    ensureWarpField();
     online.warpSnapshot = {
       yaw: camera.yaw,
       pitch: camera.pitch,
@@ -10420,7 +10423,7 @@ body [role="button"] {
 
   function buildBlackHoleLensMap(strength = "normal") {
     const strong = strength === "strong";
-    const size = 512;
+    const size = 256;
     const map = document.createElement("canvas");
     map.width = size;
     map.height = size;
@@ -10457,13 +10460,23 @@ body [role="button"] {
     dom.blackholeMap.setAttribute("href", map.toDataURL("image/png"));
   }
 
+  function ensureWarpLensMap() {
+    if (dom.blackholeMap.getAttribute("href")) return;
+    buildBlackHoleLensMap("normal");
+  }
+
+  function warmWarpAssets() {
+    ensureWarpField();
+    ensureWarpLensMap();
+  }
+
   function startWarpLens() {
     const lens = online.warpLens;
     lens.active = true;
     lens.start = performance.now();
     lens.pullAt = 0;
     lens.revealAt = 0;
-    buildBlackHoleLensMap("normal");
+    ensureWarpLensMap();
     dom.blackholeDisplace.setAttribute("scale", "0");
     // Apply the lens to the old warp canvas and the new scene canvases, so the
     // handoff happens while the periphery is already bent.
@@ -11025,6 +11038,12 @@ body [role="button"] {
     buildIndex();
     initOnline();
     requestAnimationFrame(render);
+    const warm = () => warmWarpAssets();
+    if ("requestIdleCallback" in window) {
+      requestIdleCallback(warm, { timeout: 2500 });
+    } else {
+      window.setTimeout(warm, 1200);
+    }
   }
 
   boot();
