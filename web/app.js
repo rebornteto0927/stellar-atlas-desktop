@@ -7150,7 +7150,7 @@
       online.warpLens.active && online.warpLens.pullAt
         ? smoothstep(0, 650, now - online.warpLens.pullAt)
         : 0;
-    const zoom = Math.max(0.5, (1 + 2.15 * ease) * (1 - 0.86 * lensPull));
+    const zoom = Math.max(0.5, (1 + 2.15 * ease) * (1 - 0.91 * lensPull));
     const previousZoom = Math.max(
       0.5,
       (1 + 2.15 * previousEase) * (1 - 0.86 * lensPull)
@@ -7495,9 +7495,9 @@
         const ny = (y / size) * 2 - 1;
         const r = Math.hypot(nx, ny);
         const edge = smoothstep(0.05, 1.12, r);
-        const pull = edge * 1.65;
-        const swirl = edge * edge * 1.25;
-        const fold = Math.sin(r * 11.5 - 1.2) * edge * edge * 0.62;
+        const pull = edge * 2.20;
+        const swirl = edge * edge * 1.70;
+        const fold = Math.sin(r * 11.5 - 1.2) * edge * edge * 0.95;
         const dx = -nx * pull - ny * swirl + nx * fold;
         const dy = -ny * pull + nx * swirl + ny * fold;
         const i = (y * size + x) * 4;
@@ -7529,10 +7529,11 @@
   function animateWarpLens(now) {
     const lens = online.warpLens;
     if (!lens.active) return;
-    let scale = 520;
+    const lensMax = 860;
+    let scale = lensMax;
     if (lens.revealAt) {
       const down = clamp((now - lens.revealAt) / 900, 0, 1);
-      scale = 520 * (1 - smootherStep(down));
+      scale = lensMax * (1 - smootherStep(down));
     }
     dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
     lens.raf = window.requestAnimationFrame(animateWarpLens);

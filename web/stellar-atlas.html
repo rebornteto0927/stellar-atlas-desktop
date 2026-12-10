@@ -2309,6 +2309,11 @@ body.is-hovering #space {
 .warp.is-fading {
   opacity: 0;
 }
+body.is-warp-arriving .topbar {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
 
 /* The scene itself is the transition; no caption or loading copy. */
 .warp-copy {
@@ -2321,6 +2326,23 @@ body.is-hovering #space {
   width: 100%;
   height: 100%;
 }
+.warp-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #01020a;
+  isolation: isolate;
+}
+.warp-field {
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.warp-field.is-collapsing {
+  transform: scale(0.001);
+  transition: transform 0.32s cubic-bezier(0.8, 0, 0.2, 1);
+}
+
+
 .warp-filter-defs {
   position: fixed;
   width: 0;
@@ -2328,12 +2350,13 @@ body.is-hovering #space {
   overflow: hidden;
   pointer-events: none;
 }
-body.is-blackhole-lensing #warpCanvas,
-body.is-blackhole-lensing #spaceBackdrop,
-body.is-blackhole-lensing #spaceGl,
-body.is-blackhole-lensing #space {
+body.is-warp-lensing #warpField {
   filter: url(#blackhole-lens);
-  transform: translateZ(0);
+}
+body.is-scene-lensing #spaceBackdrop,
+body.is-scene-lensing #spaceGl,
+body.is-scene-lensing #space {
+  filter: url(#blackhole-lens);
 }
 
 
@@ -3265,7 +3288,9 @@ body [role="button"] {
   </div>
 
   <div id="warp" class="warp" hidden aria-hidden="true">
-    <canvas id="warpCanvas"></canvas>
+    <div id="warpField" class="warp-field">
+      <canvas id="warpCanvas"></canvas>
+    </div>
     <div class="warp-copy">
       <p class="eyebrow">SPACE FOLD</p>
       <h2 id="warpTitle">空间跃迁</h2>
@@ -3275,7 +3300,7 @@ body [role="button"] {
 
   <svg class="warp-filter-defs" width="0" height="0" aria-hidden="true">
     <defs>
-      <filter id="blackhole-lens" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <filter id="blackhole-lens" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
         <feImage id="blackholeMap" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"></feImage>
         <feDisplacementMap id="blackholeDisplace" in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
       </filter>
@@ -3513,6 +3538,7 @@ body [role="button"] {
     copyKey: document.getElementById("copyKey"),
     closeKeyResult: document.getElementById("closeKeyResult"),
     warp: document.getElementById("warp"),
+    warpField: document.getElementById("warpField"),
     warpCanvas: document.getElementById("warpCanvas"),
     blackholeMap: document.getElementById("blackholeMap"),
     blackholeDisplace: document.getElementById("blackholeDisplace"),
@@ -3718,6 +3744,7 @@ body [role="button"] {
     warpLens: {
       active: false,
       start: 0,
+      pullAt: 0,
       revealAt: 0,
       raf: 0,
     },
@@ -9910,7 +9937,7 @@ body [role="button"] {
     focusGalaxy(galaxy, { distance: finalDistance });
     if (options.entrance) {
       const bounds = zoomBounds(null);
-      const startDistance = clamp(finalDistance * 3.4, bounds.min, bounds.max);
+      const startDistance = clamp(finalDistance * 16, bounds.min, bounds.max);
       cam.target = { ...galaxy.center };
       cam.targetT = { ...galaxy.center };
       cam.dist = startDistance;
@@ -9919,7 +9946,7 @@ body [role="button"] {
         from: startDistance,
         to: clamp(finalDistance, bounds.min, bounds.max),
         start: performance.now(),
-        duration: 2400,
+        duration: 900,
       };
       cam.velYaw = 0;
       cam.velPitch = 0;
@@ -10025,8 +10052,15 @@ body [role="button"] {
     );
     // Keep most of the current sky on screen so the middle of the flight is
     // a dense star field, not a void.
-    const zoom = 1 + 2.15 * ease;
-    const previousZoom = 1 + 2.15 * previousEase;
+    const lensPull =
+      online.warpLens.active && online.warpLens.pullAt
+        ? smoothstep(0, 650, now - online.warpLens.pullAt)
+        : 0;
+    const zoom = Math.max(0.5, (1 + 2.15 * ease) * (1 - 0.91 * lensPull));
+    const previousZoom = Math.max(
+      0.5,
+      (1 + 2.15 * previousEase) * (1 - 0.91 * lensPull)
+    );
 
     const cx = width / 2;
     const cy = height / 2;
@@ -10121,14 +10155,20 @@ body [role="button"] {
         const roll = Math.sin(currentU * Math.PI * 1.08) * 0.022;
         const cosRoll = Math.cos(roll);
         const sinRoll = Math.sin(roll);
-        const warpFocal = focal * (1 - Math.sin(Math.PI * currentU) * 0.10);
+        const warpFocal =
+          focal *
+          (1 - Math.sin(Math.PI * currentU) * 0.10) *
+          (1 - 0.62 * lensPull);
         const previousDrift = Math.sin(Math.PI * previousU);
         const previousCamX = Math.sin(previousU * Math.PI * 1.22) * 1450 * previousDrift;
         const previousCamY = Math.sin(previousU * Math.PI * 1.76 + 0.4) * 760 * previousDrift;
         const previousRoll = Math.sin(previousU * Math.PI * 1.08) * 0.022;
         const previousCosRoll = Math.cos(previousRoll);
         const previousSinRoll = Math.sin(previousRoll);
-        const previousWarpFocal = focal * (1 - Math.sin(Math.PI * previousU) * 0.10);
+        const previousWarpFocal =
+          focal *
+          (1 - Math.sin(Math.PI * previousU) * 0.10) *
+          (1 - 0.62 * lensPull);
         const maxTrail = Math.min(width, height) * 0.3;
         for (const star of world.stars) {
           const z = near + (((star.z - travel) % span) + span) % span;
@@ -10360,11 +10400,12 @@ body [role="button"] {
         const nx = (x / size) * 2 - 1;
         const ny = (y / size) * 2 - 1;
         const r = Math.hypot(nx, ny);
-        const edge = smoothstep(0.2, 1.22, r);
-        const pull = edge * 0.78;
-        const swirl = edge * edge * 0.52;
-        const dx = -nx * pull - ny * swirl;
-        const dy = -ny * pull + nx * swirl;
+        const edge = smoothstep(0.05, 1.12, r);
+        const pull = edge * 2.20;
+        const swirl = edge * edge * 1.70;
+        const fold = Math.sin(r * 11.5 - 1.2) * edge * edge * 0.95;
+        const dx = -nx * pull - ny * swirl + nx * fold;
+        const dy = -ny * pull + nx * swirl + ny * fold;
         const i = (y * size + x) * 4;
         data[i] = Math.max(0, Math.min(255, 128 + dx * 127));
         data[i + 1] = Math.max(0, Math.min(255, 128 + dy * 127));
@@ -10380,12 +10421,13 @@ body [role="button"] {
     const lens = online.warpLens;
     lens.active = true;
     lens.start = performance.now();
+    lens.pullAt = 0;
     lens.revealAt = 0;
     buildBlackHoleLensMap();
     dom.blackholeDisplace.setAttribute("scale", "0");
     // Apply the lens to the old warp canvas and the new scene canvases, so the
     // handoff happens while the periphery is already bent.
-    document.body.classList.add("is-blackhole-lensing");
+    document.body.classList.add("is-warp-lensing");
     window.cancelAnimationFrame(lens.raf);
     lens.raf = window.requestAnimationFrame(animateWarpLens);
   }
@@ -10393,11 +10435,11 @@ body [role="button"] {
   function animateWarpLens(now) {
     const lens = online.warpLens;
     if (!lens.active) return;
-    const charge = smoothstep(0, 520, now - lens.start);
-    let scale = 190 * charge;
+    const lensMax = 860;
+    let scale = lensMax;
     if (lens.revealAt) {
-      const down = clamp((now - lens.revealAt) / 1650, 0, 1);
-      scale = 190 * (1 - smootherStep(down));
+      const down = clamp((now - lens.revealAt) / 900, 0, 1);
+      scale = lensMax * (1 - smootherStep(down));
     }
     dom.blackholeDisplace.setAttribute("scale", scale.toFixed(2));
     lens.raf = window.requestAnimationFrame(animateWarpLens);
@@ -10408,7 +10450,7 @@ body [role="button"] {
     lens.active = false;
     window.cancelAnimationFrame(lens.raf);
     dom.blackholeDisplace?.setAttribute("scale", "0");
-    document.body.classList.remove("is-blackhole-lensing");
+    document.body.classList.remove("is-warp-lensing", "is-scene-lensing");
   }
 
   async function warpToAlbum(album, label) {
@@ -10421,8 +10463,10 @@ body [role="button"] {
     dom.warp.hidden = false;
     dom.warp.setAttribute("aria-hidden", "false");
     dom.warp.classList.remove("is-fading");
+    dom.warpField.classList.remove("is-collapsing");
     stopWarpLens();
     startWarpAnimation();
+    startWarpLens();
     try {
       const startedAt = performance.now();
       const galaxy = await buildRemoteGalaxy(album);
@@ -10435,10 +10479,18 @@ body [role="button"] {
       // lens pulls and swirls the periphery of the real view. The scene swaps
       // behind the horizon, then the lens unwinds and the destination appears.
       // The remote chrome is delayed so the UI does not pop in at the cut.
-      startWarpLens();
+      // Pull-back handoff: widen the field of view under maximum lensing so
+      // more of the curved star field is visible, then swap to the real scene
+      // while it is still far away and let the lens unwind as it approaches.
+      online.warpLens.pullAt = performance.now();
       await wait(520);
-      online.warpLens.revealAt = performance.now();
+      // Fold the whole opaque warp field into the central point. The warp
+      // layer keeps its black background, so the guide page cannot show.
+      dom.warpField.classList.add("is-collapsing");
+      await wait(320);
 
+      online.warpLens.revealAt = performance.now();
+      document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();
       showRemoteAlbum(galaxy, album, label, {
@@ -10446,14 +10498,13 @@ body [role="button"] {
         arriving: true,
         quiet: true,
       });
-      // The lens is already bending the periphery. Drop the old warp layer
-      // immediately so the unwinding happens on the real scene.
-      dom.warp.classList.add("is-fading");
-      await wait(50);
+      // Hold the point for two frames while the real scene paints, then let
+      // the real camera rush in from its far start distance.
+      await wait(60);
       dom.warp.hidden = true;
       dom.warp.setAttribute("aria-hidden", "true");
       dom.warp.classList.remove("is-fading");
-      await wait(1700);
+      await wait(940);
       stopWarpLens();
       document.body.classList.remove("is-warp-arriving");
       showToast(`已进入「${album.title}」· 远程只读`);
@@ -10462,6 +10513,7 @@ body [role="button"] {
       dom.warp.hidden = true;
       dom.warp.setAttribute("aria-hidden", "true");
       dom.warp.classList.remove("is-fading");
+      dom.warpField.classList.remove("is-collapsing");
       stopWarpLens();
       document.body.classList.remove("is-warp-arriving");
       setOnlineNote(dom.keyNote, error.message, "error");
