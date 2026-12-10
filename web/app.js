@@ -430,10 +430,11 @@
       pullAt: 0,
       revealAt: 0,
       raf: 0,
+      postRaf: 0,
+      postStart: 0,
     },
     warpLockAt: 0,
     warpTargetReady: false,
-    lensPaintGrace: 0,
     keyHold: "",
     hint: true,
     immersive: false,
@@ -4065,11 +4066,10 @@
         0,
         1
       );
-      cam.dist = lerp(
-        cam.entrance.from,
-        cam.entrance.to,
-        smootherStep(t)
-      );
+      const eased = cam.entrance.ease === "out"
+        ? 1 - Math.pow(1 - t, 3)
+        : smootherStep(t);
+      cam.dist = lerp(cam.entrance.from, cam.entrance.to, eased);
       if (t >= 1) cam.entrance = null;
     } else {
       cam.dist = damp(cam.dist, cam.distT, 5.4, dt);
@@ -5487,17 +5487,6 @@
       state.last = now;
       requestAnimationFrame(render);
       return;
-    }
-    if (document.body.classList.contains("is-scene-lensing")) {
-      // The balloon is a compositor transform. Stop repainting the 3D scene
-      // while it runs so the effect cannot compete with WebGL/Canvas work.
-      if (online.lensPaintGrace > 0) {
-        online.lensPaintGrace -= 1;
-      } else {
-        state.last = now;
-        requestAnimationFrame(render);
-        return;
-      }
     }
     syncViewportSize();
     const dt = Math.min(0.05, Math.max(0.001, (now - state.last) / 1000));
@@ -7042,14 +7031,21 @@
     const finalDistance = systemViewDistance(galaxy) * 1.08;
     focusGalaxy(galaxy, { distance: finalDistance });
     if (options.entrance) {
-      // Arrive directly at the system view. The balloon handoff is the
-      // entrance effect now; there is no extra forward dolly to mask it.
+      // Ejected from the white hole behind the camera: a passive forward
+      // glide toward the system, while the background star layer is lensed.
       const bounds = zoomBounds(null);
+      const startDistance = clamp(finalDistance * 2.6, bounds.min, bounds.max);
       cam.target = { ...galaxy.center };
       cam.targetT = { ...galaxy.center };
-      cam.dist = clamp(finalDistance, bounds.min, bounds.max);
-      cam.distT = cam.dist;
-      cam.entrance = null;
+      cam.dist = startDistance;
+      cam.distT = clamp(finalDistance, bounds.min, bounds.max);
+      cam.entrance = {
+        from: startDistance,
+        to: clamp(finalDistance, bounds.min, bounds.max),
+        start: performance.now(),
+        duration: 1500,
+        ease: "out",
+      };
       cam.velYaw = 0;
       cam.velPitch = 0;
       cam.autoHoldUntil = performance.now() + 2400;
@@ -7573,8 +7569,28 @@
     const lens = online.warpLens;
     lens.active = false;
     window.cancelAnimationFrame(lens.raf);
+    window.cancelAnimationFrame(lens.postRaf);
     dom.blackholeDisplace?.setAttribute("scale", "0");
     document.body.classList.remove("is-warp-lensing", "is-scene-lensing");
+  }
+
+  function startPostGravityLens() {
+    const lens = online.warpLens;
+    ensureWarpLensMap();
+    lens.postStart = performance.now();
+    lens.postRaf = 0;
+    dom.blackholeDisplace.setAttribute("scale", "460");
+    const animate = (now) => {
+      if (!lens.active) return;
+      const t = clamp((now - lens.postStart) / 1600, 0, 1);
+      const release = 1 - Math.pow(1 - t, 3);
+      dom.blackholeDisplace.setAttribute(
+        "scale",
+        (460 * (1 - release)).toFixed(1)
+      );
+      if (t < 1) lens.postRaf = window.requestAnimationFrame(animate);
+    };
+    lens.postRaf = window.requestAnimationFrame(animate);
   }
 
   async function warpToAlbum(album, label) {
@@ -7614,7 +7630,7 @@
       await wait(320);
 
       online.warpLens.revealAt = performance.now();
-      online.lensPaintGrace = 2;
+      startPostGravityLens();
       document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();
@@ -7629,7 +7645,7 @@
       dom.warp.hidden = true;
       dom.warp.setAttribute("aria-hidden", "true");
       dom.warp.classList.remove("is-fading");
-      await wait(940);
+      await wait(1680);
       stopWarpLens();
       document.body.classList.remove("is-warp-arriving");
       showToast(`已进入「${album.title}」· 远程只读`);

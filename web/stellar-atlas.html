@@ -2353,91 +2353,14 @@ body.is-warp-arriving .topbar {
 body.is-warp-lensing #warpField {
   filter: url(#blackhole-lens);
 }
-@keyframes white-hole-spit {
-  0% {
-    opacity: 0;
-    transform: scale3d(0.15, 0.15, 1);
-  }
-  12% {
-    opacity: 1;
-    transform: scale3d(0.38, 0.38, 1);
-  }
-  46% {
-    opacity: 1;
-    transform: scale3d(1.12, 1.08, 1);
-  }
-  70% {
-    opacity: 1;
-    transform: scale3d(0.985, 0.995, 1);
-  }
-  100% {
-    opacity: 1;
-    transform: scale3d(1, 1, 1);
-  }
-}
-body.is-scene-lensing #spaceBackdrop,
-body.is-scene-lensing #spaceGl,
-body.is-scene-lensing #space,
-body.is-scene-lensing #labelLayer {
-  transform-origin: 50% 54%;
-  animation: white-hole-spit 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-}
-body.is-scene-lensing::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 54%,
-      #ffffff 0 5%,
-      rgba(236, 249, 255, 0.98) 9%,
-      rgba(154, 211, 255, 0.72) 18%,
-      rgba(74, 126, 230, 0.24) 34%,
-      rgba(20, 34, 90, 0.08) 52%,
-      transparent 68%),
-    radial-gradient(circle at 50% 54%,
-      transparent 0 12%,
-      rgba(255, 255, 255, 0.48) 18%,
-      transparent 28%);
-  animation: white-hole-burst 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes white-hole-burst {
-  0% {
-    opacity: 1;
-    transform: scale3d(0.18, 0.18, 1);
-  }
-  20% {
-    opacity: 1;
-    transform: scale3d(0.9, 0.9, 1);
-  }
-  46% {
-    opacity: 0.86;
-    transform: scale3d(1.4, 1.4, 1);
-  }
-  72% {
-    opacity: 0.24;
-    transform: scale3d(2.4, 2.4, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale3d(3.2, 3.2, 1);
-  }
+body.is-scene-lensing #spaceGl {
+  filter: url(#blackhole-lens);
 }
 @media (prefers-reduced-motion: reduce) {
-  body.is-scene-lensing #spaceBackdrop,
-  body.is-scene-lensing #spaceGl,
-  body.is-scene-lensing #space,
-  body.is-scene-lensing #labelLayer {
-    animation: none;
-  }
-  body.is-scene-lensing::after {
-    display: none;
+  body.is-scene-lensing #spaceGl {
+    filter: none;
   }
 }
-
 
 .remote-bar { transition: opacity 0.55s ease, transform 0.55s var(--ease-out); }
 body.is-warp-arriving .remote-bar { opacity: 0; transform: translate(-50%, -10px); }
@@ -3826,10 +3749,11 @@ body [role="button"] {
       pullAt: 0,
       revealAt: 0,
       raf: 0,
+      postRaf: 0,
+      postStart: 0,
     },
     warpLockAt: 0,
     warpTargetReady: false,
-    lensPaintGrace: 0,
     keyHold: "",
     hint: true,
     immersive: false,
@@ -7153,11 +7077,10 @@ body [role="button"] {
         0,
         1
       );
-      cam.dist = lerp(
-        cam.entrance.from,
-        cam.entrance.to,
-        smootherStep(t)
-      );
+      const eased = cam.entrance.ease === "out"
+        ? 1 - Math.pow(1 - t, 3)
+        : smootherStep(t);
+      cam.dist = lerp(cam.entrance.from, cam.entrance.to, eased);
       if (t >= 1) cam.entrance = null;
     } else {
       cam.dist = damp(cam.dist, cam.distT, 5.4, dt);
@@ -8476,17 +8399,6 @@ body [role="button"] {
       state.last = now;
       requestAnimationFrame(render);
       return;
-    }
-    if (document.body.classList.contains("is-scene-lensing")) {
-      // The balloon is a compositor transform. Stop repainting the 3D scene
-      // while it runs so the effect cannot compete with WebGL/Canvas work.
-      if (online.lensPaintGrace > 0) {
-        online.lensPaintGrace -= 1;
-      } else {
-        state.last = now;
-        requestAnimationFrame(render);
-        return;
-      }
     }
     syncViewportSize();
     const dt = Math.min(0.05, Math.max(0.001, (now - state.last) / 1000));
@@ -10027,14 +9939,21 @@ body [role="button"] {
     const finalDistance = systemViewDistance(galaxy) * 1.08;
     focusGalaxy(galaxy, { distance: finalDistance });
     if (options.entrance) {
-      // Arrive directly at the system view. The balloon handoff is the
-      // entrance effect now; there is no extra forward dolly to mask it.
+      // Ejected from the white hole behind the camera: a passive forward
+      // glide toward the system, while the background star layer is lensed.
       const bounds = zoomBounds(null);
+      const startDistance = clamp(finalDistance * 2.6, bounds.min, bounds.max);
       cam.target = { ...galaxy.center };
       cam.targetT = { ...galaxy.center };
-      cam.dist = clamp(finalDistance, bounds.min, bounds.max);
-      cam.distT = cam.dist;
-      cam.entrance = null;
+      cam.dist = startDistance;
+      cam.distT = clamp(finalDistance, bounds.min, bounds.max);
+      cam.entrance = {
+        from: startDistance,
+        to: clamp(finalDistance, bounds.min, bounds.max),
+        start: performance.now(),
+        duration: 1500,
+        ease: "out",
+      };
       cam.velYaw = 0;
       cam.velPitch = 0;
       cam.autoHoldUntil = performance.now() + 2400;
@@ -10558,8 +10477,28 @@ body [role="button"] {
     const lens = online.warpLens;
     lens.active = false;
     window.cancelAnimationFrame(lens.raf);
+    window.cancelAnimationFrame(lens.postRaf);
     dom.blackholeDisplace?.setAttribute("scale", "0");
     document.body.classList.remove("is-warp-lensing", "is-scene-lensing");
+  }
+
+  function startPostGravityLens() {
+    const lens = online.warpLens;
+    ensureWarpLensMap();
+    lens.postStart = performance.now();
+    lens.postRaf = 0;
+    dom.blackholeDisplace.setAttribute("scale", "460");
+    const animate = (now) => {
+      if (!lens.active) return;
+      const t = clamp((now - lens.postStart) / 1600, 0, 1);
+      const release = 1 - Math.pow(1 - t, 3);
+      dom.blackholeDisplace.setAttribute(
+        "scale",
+        (460 * (1 - release)).toFixed(1)
+      );
+      if (t < 1) lens.postRaf = window.requestAnimationFrame(animate);
+    };
+    lens.postRaf = window.requestAnimationFrame(animate);
   }
 
   async function warpToAlbum(album, label) {
@@ -10599,7 +10538,7 @@ body [role="button"] {
       await wait(320);
 
       online.warpLens.revealAt = performance.now();
-      online.lensPaintGrace = 2;
+      startPostGravityLens();
       document.body.classList.add("is-scene-lensing");
       stopWarpAnimation();
       closeOnline();
@@ -10614,7 +10553,7 @@ body [role="button"] {
       dom.warp.hidden = true;
       dom.warp.setAttribute("aria-hidden", "true");
       dom.warp.classList.remove("is-fading");
-      await wait(940);
+      await wait(1680);
       stopWarpLens();
       document.body.classList.remove("is-warp-arriving");
       showToast(`已进入「${album.title}」· 远程只读`);
