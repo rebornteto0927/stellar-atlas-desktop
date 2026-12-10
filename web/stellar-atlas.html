@@ -10408,8 +10408,12 @@ body [role="button"] {
         // losing air, with a vertical sag and a few non-rotating wrinkles.
         const wrinkle = Math.sin(r * 13.0 + ny * 2.4) * edge * edge * (strong ? 0.26 : 0.04);
         const sag = edge * edge * (strong ? 0.36 : 0.0);
-        const dx = -nx * (pull + collapse + wrinkle);
-        const dy = -ny * (pull + collapse - wrinkle) + sag;
+        // A low-frequency field that is non-zero at the centre, so the
+        // displacement covers the whole frame instead of only the rim.
+        const frameX = strong ? Math.sin((nx + 1) * 2.7 + (ny - 1) * 1.9) * 0.10 : 0;
+        const frameY = strong ? Math.cos((ny + 1) * 2.2 - (nx + 1) * 1.8) * 0.10 : 0;
+        const dx = -nx * (pull + collapse + wrinkle) + frameX;
+        const dy = -ny * (pull + collapse - wrinkle) + sag + frameY;
         const i = (y * size + x) * 4;
         data[i] = Math.max(0, Math.min(255, 128 + dx * 127));
         data[i + 1] = Math.max(0, Math.min(255, 128 + dy * 127));
